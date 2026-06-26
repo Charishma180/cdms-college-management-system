@@ -8,6 +8,7 @@ import { DashboardPage } from "@/components/dashboard/dashboard-page"
 import { StudentsPage } from "@/components/dashboard/students-page"
 import { FacultyPage } from "@/components/dashboard/faculty-page"
 import { DepartmentsPage } from "@/components/dashboard/departments-page"
+import { AttendancePage } from "@/components/dashboard/attendance-page"
 import { UsersPage } from "@/components/dashboard/users-page"
 import { NotificationsPage } from "@/components/dashboard/notifications-page"
 import { CmsPage } from "@/components/dashboard/cms-page"
@@ -26,6 +27,8 @@ function PageContent() {
       return <FacultyPage />
     case "departments":
       return <DepartmentsPage />
+    case "attendance":
+      return <AttendancePage />
     case "users":
       return <UsersPage />
     case "notifications":

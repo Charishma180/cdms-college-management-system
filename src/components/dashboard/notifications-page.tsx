@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,6 +34,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Pencil,
+  Trash2,
+  Search,
 } from "lucide-react"
 
 const typeIcons: Record<string, React.ReactNode> = {
@@ -60,32 +63,44 @@ const typeBadgeColors: Record<string, string> = {
 export function NotificationsPage() {
   const { data: session } = useSession()
   const role = (session?.user as any)?.role
+
   const [notifications, setNotifications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const limit = 10
 
+  const [search, setSearch] = useState("")
+  const [typeFilter, setTypeFilter] = useState("all")
+  const [targetFilter, setTargetFilter] = useState("all")
+
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editMode, setEditMode] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+
   const [form, setForm] = useState({
-    title: "", message: "", type: "info", targetRole: "all",
+    title: "",
+    message: "",
+    type: "info",
+    targetRole: "all",
   })
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true)
+
     try {
       const params = new URLSearchParams({
         page: String(page),
         limit: String(limit),
       })
+
       const res = await fetch(`/api/notifications?${params}`)
+
       if (res.ok) {
         const data = await res.json()
         setNotifications(data.notifications)
         setTotal(data.total)
       }
-    } catch {
-      // Ignore
     } finally {
       setLoading(false)
     }
@@ -95,10 +110,24 @@ export function NotificationsPage() {
     fetchNotifications()
   }, [fetchNotifications])
 
+  const resetForm = () => {
+    setForm({
+      title: "",
+      message: "",
+      type: "info",
+      targetRole: "all",
+    })
+    setEditMode(false)
+    setEditId(null)
+  }
+
   const handleSubmit = async () => {
     try {
-      const res = await fetch("/api/notifications", {
-        method: "POST",
+      const url = editMode && editId ? `/api/notifications/${editId}` : "/api/notifications"
+      const method = editMode ? "PUT" : "POST"
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: form.title,
@@ -107,14 +136,49 @@ export function NotificationsPage() {
           targetRole: form.targetRole === "all" ? null : form.targetRole,
         }),
       })
+
       if (res.ok) {
-        toast.success("Notification sent successfully")
+        toast.success(editMode ? "Notification updated successfully" : "Notification sent successfully")
         setDialogOpen(false)
-        setForm({ title: "", message: "", type: "info", targetRole: "all" })
+        resetForm()
         fetchNotifications()
       } else {
         const data = await res.json()
-        toast.error(data.error || "Failed to send notification")
+        toast.error(data.error || "Failed to save notification")
+      }
+    } catch {
+      toast.error("An error occurred")
+    }
+  }
+
+  const handleEdit = (notification: any) => {
+    setEditMode(true)
+    setEditId(notification.id)
+
+    setForm({
+      title: notification.title || "",
+      message: notification.message || "",
+      type: notification.type || "info",
+      targetRole: notification.targetRole || "all",
+    })
+
+    setDialogOpen(true)
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this notification?")) return
+
+    try {
+      const res = await fetch(`/api/notifications/${id}`, {
+        method: "DELETE",
+      })
+
+      if (res.ok) {
+        toast.success("Notification deleted successfully")
+        fetchNotifications()
+      } else {
+        const data = await res.json()
+        toast.error(data.error || "Failed to delete notification")
       }
     } catch {
       toast.error("An error occurred")
@@ -126,9 +190,22 @@ export function NotificationsPage() {
       await fetch(`/api/notifications/${id}/read`, { method: "PUT" })
       fetchNotifications()
     } catch {
-      // Ignore
+      // ignore
     }
   }
+
+  const filteredNotifications = notifications.filter((n) => {
+    const matchesSearch =
+      n.title?.toLowerCase().includes(search.toLowerCase()) ||
+      n.message?.toLowerCase().includes(search.toLowerCase())
+
+    const matchesType = typeFilter === "all" || n.type === typeFilter
+
+    const target = n.targetRole || "all"
+    const matchesTarget = targetFilter === "all" || target === targetFilter
+
+    return matchesSearch && matchesType && matchesTarget
+  })
 
   const totalPages = Math.ceil(total / limit)
 
@@ -137,34 +214,62 @@ export function NotificationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Notifications</h2>
-          <p className="text-sm text-gray-500">{total} notifications</p>
+          <p className="text-sm text-gray-500">{filteredNotifications.length} notifications</p>
         </div>
+
         {role === "admin" && (
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open)
+              if (!open) resetForm()
+            }}
+          >
             <DialogTrigger asChild>
               <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
                 <Plus className="size-4" />
                 Send Notification
               </Button>
             </DialogTrigger>
+
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Send New Notification</DialogTitle>
+                <DialogTitle>
+                  {editMode ? "Edit Notification" : "Send New Notification"}
+                </DialogTitle>
               </DialogHeader>
+
               <div className="grid gap-4 py-4">
                 <div className="space-y-2">
                   <Label>Title *</Label>
-                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Notification title" />
+                  <Input
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    placeholder="Notification title"
+                  />
                 </div>
+
                 <div className="space-y-2">
                   <Label>Message *</Label>
-                  <Textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Notification message..." rows={3} />
+                  <Textarea
+                    value={form.message}
+                    onChange={(e) => setForm({ ...form, message: e.target.value })}
+                    placeholder="Notification message..."
+                    rows={3}
+                  />
                 </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Type</Label>
-                    <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    <Select
+                      value={form.type}
+                      onValueChange={(v) => setForm({ ...form, type: v })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+
                       <SelectContent>
                         <SelectItem value="info">Info</SelectItem>
                         <SelectItem value="warning">Warning</SelectItem>
@@ -173,10 +278,17 @@ export function NotificationsPage() {
                       </SelectContent>
                     </Select>
                   </div>
+
                   <div className="space-y-2">
                     <Label>Target</Label>
-                    <Select value={form.targetRole} onValueChange={(v) => setForm({ ...form, targetRole: v })}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    <Select
+                      value={form.targetRole}
+                      onValueChange={(v) => setForm({ ...form, targetRole: v })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+
                       <SelectContent>
                         <SelectItem value="all">Everyone</SelectItem>
                         <SelectItem value="admin">Admins</SelectItem>
@@ -186,10 +298,23 @@ export function NotificationsPage() {
                     </Select>
                   </div>
                 </div>
+
                 <div className="flex justify-end gap-2 pt-2">
-                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSubmit}>
-                    Send Notification
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDialogOpen(false)
+                      resetForm()
+                    }}
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={handleSubmit}
+                  >
+                    {editMode ? "Update Notification" : "Send Notification"}
                   </Button>
                 </div>
               </div>
@@ -198,13 +323,54 @@ export function NotificationsPage() {
         )}
       </div>
 
+      <Card className="border-0 shadow-sm">
+        <CardContent className="p-4">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
+              <Input
+                placeholder="Search notifications..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="info">Info</SelectItem>
+                <SelectItem value="warning">Warning</SelectItem>
+                <SelectItem value="urgent">Urgent</SelectItem>
+                <SelectItem value="event">Event</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={targetFilter} onValueChange={setTargetFilter}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Targets</SelectItem>
+                <SelectItem value="admin">Admins</SelectItem>
+                <SelectItem value="faculty">Faculty</SelectItem>
+                <SelectItem value="student">Students</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
       {loading ? (
         <div className="space-y-3">
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
-      ) : notifications.length === 0 ? (
+      ) : filteredNotifications.length === 0 ? (
         <Card className="border-0 shadow-sm">
           <CardContent className="p-12 text-center">
             <Bell className="size-12 text-gray-300 mx-auto mb-3" />
@@ -213,10 +379,12 @@ export function NotificationsPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {notifications.map((n) => (
+          {filteredNotifications.map((n) => (
             <Card
               key={n.id}
-              className={`border shadow-sm transition-colors cursor-pointer ${typeColors[n.type] || "border-gray-200"} ${!n.isRead ? "border-l-4" : ""}`}
+              className={`border shadow-sm transition-colors ${
+                typeColors[n.type] || "border-gray-200"
+              } ${!n.isRead ? "border-l-4" : ""}`}
               onClick={() => {
                 if (!n.isRead && role !== "admin") markAsRead(n.id)
               }}
@@ -226,31 +394,41 @@ export function NotificationsPage() {
                   <div className="mt-0.5 shrink-0">
                     {typeIcons[n.type] || <Bell className="size-4 text-gray-400" />}
                   </div>
+
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h3 className="text-sm font-medium text-gray-900">{n.title}</h3>
+
                       <Badge className={`text-[10px] ${typeBadgeColors[n.type] || ""}`} variant="outline">
                         {n.type}
                       </Badge>
+
                       {n.targetRole && (
                         <Badge variant="secondary" className="text-[10px]">
                           {n.targetRole}
                         </Badge>
                       )}
+
                       {!n.isRead && role !== "admin" && (
                         <Badge className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200" variant="outline">
                           New
                         </Badge>
                       )}
                     </div>
+
                     <p className="text-sm text-gray-600 line-clamp-2">{n.message}</p>
+
                     <div className="flex items-center gap-3 mt-2">
                       <p className="text-xs text-gray-400">
                         {new Date(n.createdAt).toLocaleDateString("en-US", {
-                          month: "short", day: "numeric", year: "numeric",
-                          hour: "2-digit", minute: "2-digit",
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
                       </p>
+
                       {role === "admin" && n._count?.recipients && (
                         <p className="text-xs text-gray-400">
                           <Check className="size-3 inline mr-1" />
@@ -259,6 +437,34 @@ export function NotificationsPage() {
                       )}
                     </div>
                   </div>
+
+                  {role === "admin" && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleEdit(n)
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-red-500 hover:text-red-700"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDelete(n.id)
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -271,12 +477,29 @@ export function NotificationsPage() {
           <p className="text-sm text-gray-500">
             Showing {(page - 1) * limit + 1} - {Math.min(page * limit, total)} of {total}
           </p>
+
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
               <ChevronLeft className="size-4" />
             </Button>
-            <span className="px-3 text-sm text-gray-600">Page {page} of {totalPages}</span>
-            <Button variant="outline" size="icon" className="size-8" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+
+            <span className="px-3 text-sm text-gray-600">
+              Page {page} of {totalPages}
+            </span>
+
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              disabled={page >= totalPages}
+              onClick={() => setPage(page + 1)}
+            >
               <ChevronRight className="size-4" />
             </Button>
           </div>

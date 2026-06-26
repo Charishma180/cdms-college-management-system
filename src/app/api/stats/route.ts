@@ -52,9 +52,20 @@ export async function GET() {
     ])
 
     return NextResponse.json({
-      totalStudents, totalFaculty, totalDepartments, totalPrograms, totalUsers, activeStudents,
-      studentsByDept: studentsByDept.map(d => ({ name: d.name, count: d._count.students })),
-      facultyByDept: facultyByDept.map(d => ({ name: d.name, count: d._count.faculties })),
+      totalStudents,
+      totalFaculty,
+      totalDepartments,
+      totalPrograms,
+      totalUsers,
+      activeStudents,
+      studentsByDept: studentsByDept.map((d) => ({
+        name: d.name,
+        count: d._count.students,
+      })),
+      facultyByDept: facultyByDept.map((d) => ({
+        name: d.name,
+        count: d._count.faculties,
+      })),
       recentStudents,
       recentNotifications,
       genderDistribution: await getGenderDistribution(),
@@ -65,7 +76,16 @@ export async function GET() {
     const faculty = await db.faculty.findUnique({
       where: { userId },
       include: {
-        department: { include: { _count: { select: { students: true, faculties: true } } } },
+        department: {
+          include: {
+            _count: {
+              select: {
+                students: true,
+                faculties: true,
+              },
+            },
+          },
+        },
       },
     })
 
@@ -81,7 +101,6 @@ export async function GET() {
     })
   }
 
-  // Student
   const student = await db.student.findUnique({
     where: { userId },
     include: {
@@ -95,16 +114,54 @@ export async function GET() {
     where: { userId, isRead: false },
   })
 
+  let attendance = {
+    percentage: 0,
+    present: 0,
+    absent: 0,
+  }
+
+  if (student) {
+    const attendanceRecords = await db.attendance.findMany({
+      where: {
+        studentId: student.id,
+      },
+    })
+
+    const present = attendanceRecords.filter(
+      (record) => record.status.toLowerCase() === "present"
+    ).length
+
+    const absent = attendanceRecords.filter(
+      (record) => record.status.toLowerCase() === "absent"
+    ).length
+
+    const total = attendanceRecords.length
+
+    attendance = {
+      present,
+      absent,
+      percentage: total > 0 ? Math.round((present / total) * 100) : 0,
+    }
+  }
+
   return NextResponse.json({
     student,
     unreadNotifications,
+    attendance,
   })
 }
 
 async function getGenderDistribution() {
   const males = await db.student.count({ where: { gender: "Male" } })
   const females = await db.student.count({ where: { gender: "Female" } })
-  const other = await db.student.count({ where: { gender: { notIn: ["Male", "Female"] } } })
+  const other = await db.student.count({
+    where: {
+      gender: {
+        notIn: ["Male", "Female"],
+      },
+    },
+  })
+
   return [
     { name: "Male", value: males },
     { name: "Female", value: females },

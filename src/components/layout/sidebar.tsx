@@ -27,6 +27,7 @@ import {
   Bell,
   FileText,
   BarChart3,
+  CalendarDays,
   LogOut,
   UserCircle,
 } from "lucide-react"
@@ -62,6 +63,12 @@ const menuItems: MenuItem[] = [
     page: "departments",
     icon: <Building2 className="size-4" />,
     roles: ["admin", "faculty"],
+  },
+  {
+    label: "Attendance",
+    page: "attendance",
+    icon: <CalendarDays className="size-4" />,
+    roles: ["admin", "faculty", "student"],
   },
   {
     label: "Users",

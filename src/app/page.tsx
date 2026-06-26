@@ -1,11 +1,14 @@
 "use client"
 
 import { useSession } from "next-auth/react"
+import { useState } from "react"
 import LoginPage from "@/components/auth/login-page"
+import LandingPage from "@/components/home/landing-page"
 import { AppLayout } from "@/components/layout/app-layout"
 
 export default function Home() {
   const { data: session, status } = useSession()
+  const [showLogin, setShowLogin] = useState(false)
 
   if (status === "loading") {
     return (
@@ -19,7 +22,11 @@ export default function Home() {
   }
 
   if (!session) {
-    return <LoginPage />
+    if (showLogin) {
+      return <LoginPage onBack={() => setShowLogin(false)} />
+    }
+
+    return <LandingPage onSignIn={() => setShowLogin(true)} />
   }
 
   return <AppLayout />

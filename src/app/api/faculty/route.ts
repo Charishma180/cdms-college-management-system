@@ -13,7 +13,11 @@ export async function GET(req: NextRequest) {
   const limit = parseInt(searchParams.get("limit") || "20")
 
   const where: any = {}
-  if (departmentId) where.departmentId = departmentId
+
+  if (departmentId && departmentId !== "all") {
+    where.departmentId = departmentId
+  }
+
   if (search) {
     where.OR = [
       { employeeId: { contains: search } },
@@ -22,12 +26,27 @@ export async function GET(req: NextRequest) {
     ]
   }
 
-  const [faculties, total] = await Promise.all([
+  const [facultiesRaw, total] = await Promise.all([
     db.faculty.findMany({
       where,
       include: {
-        user: { select: { id: true, name: true, email: true, username: true, avatar: true } },
-        department: { select: { id: true, name: true, code: true } },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            username: true,
+            avatar: true,
+          },
+        },
+        department: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            hodId: true,
+          },
+        },
       },
       skip: (page - 1) * limit,
       take: limit,
@@ -36,7 +55,17 @@ export async function GET(req: NextRequest) {
     db.faculty.count({ where }),
   ])
 
-  return NextResponse.json({ faculties, total, page, limit })
+  const faculties = facultiesRaw.map((faculty) => ({
+    ...faculty,
+    isHOD: faculty.department?.hodId === faculty.id,
+  }))
+
+  return NextResponse.json({
+    faculties,
+    total,
+    page,
+    limit,
+  })
 }
 
 export async function POST(req: NextRequest) {
@@ -44,17 +73,43 @@ export async function POST(req: NextRequest) {
   if (error) return error
 
   const body = await req.json()
-  const { username, email, password, name, employeeId, departmentId, designation, specialization, qualification, experience, phone, address, dob, gender } = body
+
+  const {
+    username,
+    email,
+    password,
+    name,
+    employeeId,
+    departmentId,
+    designation,
+    specialization,
+    qualification,
+    experience,
+    phone,
+    address,
+    dob,
+    gender,
+    role,
+  } = body
 
   if (!username || !email || !password || !name || !employeeId || !departmentId) {
-    return NextResponse.json({ error: "Required fields missing" }, { status: 400 })
+    return NextResponse.json(
+      { error: "Required fields missing" },
+      { status: 400 }
+    )
   }
 
   const bcrypt = (await import("bcryptjs")).default
   const hashedPassword = await bcrypt.hash(password, 10)
 
   const user = await db.user.create({
-    data: { username, email, password: hashedPassword, name, role: "faculty" },
+    data: {
+      username,
+      email,
+      password: hashedPassword,
+      name,
+      role: "faculty",
+    },
   })
 
   const faculty = await db.faculty.create({
@@ -72,10 +127,41 @@ export async function POST(req: NextRequest) {
       gender: gender || null,
     },
     include: {
-      user: { select: { id: true, name: true, email: true, username: true } },
-      department: { select: { id: true, name: true, code: true } },
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          username: true,
+        },
+      },
+      department: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          hodId: true,
+        },
+      },
     },
   })
 
-  return NextResponse.json(faculty, { status: 201 })
+  if (role === "HOD") {
+    await db.department.update({
+      where: {
+        id: departmentId,
+      },
+      data: {
+        hodId: faculty.id,
+      },
+    })
+  }
+
+  return NextResponse.json(
+    {
+      ...faculty,
+      isHOD: role === "HOD",
+    },
+    { status: 201 }
+  )
 }

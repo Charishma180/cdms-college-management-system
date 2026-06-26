@@ -5,6 +5,7 @@ export type PageName =
   | "students"
   | "faculty"
   | "departments"
+  | "attendance"
   | "users"
   | "notifications"
   | "cms"

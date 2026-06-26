@@ -1,7 +1,7 @@
 import type { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
-import { db } from "@/lib/db"
 import bcrypt from "bcryptjs"
+import { db } from "@/lib/db"
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -17,15 +17,19 @@ export const authOptions: NextAuthOptions = {
         }
 
         const user = await db.user.findUnique({
-          where: { username: credentials.username },
+          where: { username: credentials.username.trim() },
         })
 
         if (!user || !user.isActive) {
           return null
         }
 
-        const isValid = await bcrypt.compare(credentials.password, user.password)
-        if (!isValid) {
+        const isValidPassword = await bcrypt.compare(
+          credentials.password,
+          user.password
+        )
+
+        if (!isValidPassword) {
           return null
         }
 
@@ -35,10 +39,11 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           role: user.role,
           username: user.username,
-        }
+        } as any
       },
     }),
   ],
+
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
@@ -48,21 +53,25 @@ export const authOptions: NextAuthOptions = {
       }
       return token
     },
+
     async session({ session, token }) {
       if (session.user) {
-        ;(session.user as any).role = (token as any).userRole
-        ;(session.user as any).username = (token as any).userName
-        ;(session.user as any).id = (token as any).userId
+        ;(session.user as any).role = token.userRole
+        ;(session.user as any).username = token.userName
+        ;(session.user as any).id = token.userId
       }
       return session
     },
   },
+
   pages: {
     signIn: "/login",
   },
+
   session: {
     strategy: "jwt",
-    maxAge: 24 * 60 * 60, // 24 hours
+    maxAge: 24 * 60 * 60,
   },
+
   secret: process.env.NEXTAUTH_SECRET || "cdms-secret-key-change-in-production",
 }

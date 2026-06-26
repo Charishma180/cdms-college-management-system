@@ -23,6 +23,7 @@ const pageTitles: Record<PageName, string> = {
   students: "Students",
   faculty: "Faculty",
   departments: "Departments",
+  attendance: "Attendance",
   users: "Users",
   notifications: "Notifications",
   cms: "Content Management",

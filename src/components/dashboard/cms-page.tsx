@@ -17,12 +17,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
 import {
   Plus,
-  FileText,
-  Pencil,
   Trash2,
   Settings,
   ImageIcon,
   Save,
+  Upload,
 } from "lucide-react"
 
 export function CmsPage() {
@@ -31,10 +30,16 @@ export function CmsPage() {
   const [loadingBanners, setLoadingBanners] = useState(true)
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [activeTab, setActiveTab] = useState<"banners" | "settings">("banners")
+  const [uploading, setUploading] = useState(false)
 
   const [dialogOpen, setDialogOpen] = useState(false)
+
   const [form, setForm] = useState({
-    title: "", subtitle: "", imageUrl: "", isActive: true, order: 0,
+    title: "",
+    subtitle: "",
+    imageUrl: "",
+    isActive: true,
+    order: 0,
   })
 
   const [settingsForm, setSettingsForm] = useState<Record<string, string>>({})
@@ -47,8 +52,6 @@ export function CmsPage() {
         const data = await res.json()
         setBanners(data)
       }
-    } catch {
-      // Ignore
     } finally {
       setLoadingBanners(false)
     }
@@ -63,8 +66,6 @@ export function CmsPage() {
         setSettings(data)
         setSettingsForm(data)
       }
-    } catch {
-      // Ignore
     } finally {
       setLoadingSettings(false)
     }
@@ -75,17 +76,66 @@ export function CmsPage() {
     fetchSettings()
   }, [fetchBanners, fetchSettings])
 
+  const resetForm = () => {
+    setForm({
+      title: "",
+      subtitle: "",
+      imageUrl: "",
+      isActive: true,
+      order: 0,
+    })
+  }
+
+  const uploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploading(true)
+
+    const formData = new FormData()
+    formData.append("file", file)
+
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      })
+
+      const data = await res.json()
+
+      if (res.ok) {
+        setForm((prev) => ({
+          ...prev,
+          imageUrl: data.url,
+        }))
+        toast.success("Image uploaded successfully")
+      } else {
+        toast.error(data.error || "Image upload failed")
+      }
+    } catch {
+      toast.error("Image upload failed")
+    } finally {
+      setUploading(false)
+    }
+  }
+
   const handleBannerSubmit = async () => {
+    if (!form.title || !form.imageUrl) {
+      toast.error("Title and banner image are required")
+      return
+    }
+
     try {
       const res = await fetch("/api/cms/banners", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       })
+
       if (res.ok) {
         toast.success("Banner created successfully")
         setDialogOpen(false)
-        setForm({ title: "", subtitle: "", imageUrl: "", isActive: true, order: 0 })
+        resetForm()
         fetchBanners()
       } else {
         const data = await res.json()
@@ -98,8 +148,12 @@ export function CmsPage() {
 
   const handleDeleteBanner = async (id: string) => {
     if (!confirm("Are you sure you want to delete this banner?")) return
+
     try {
-      const res = await fetch(`/api/cms/banners/${id}`, { method: "DELETE" })
+      const res = await fetch(`/api/cms/banners/${id}`, {
+        method: "DELETE",
+      })
+
       if (res.ok) {
         toast.success("Banner deleted successfully")
         fetchBanners()
@@ -114,8 +168,11 @@ export function CmsPage() {
       const res = await fetch(`/api/cms/banners/${banner.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !banner.isActive }),
+        body: JSON.stringify({
+          isActive: !banner.isActive,
+        }),
       })
+
       if (res.ok) {
         toast.success(`Banner ${banner.isActive ? "disabled" : "enabled"}`)
         fetchBanners()
@@ -132,6 +189,7 @@ export function CmsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settingsForm),
       })
+
       if (res.ok) {
         toast.success("Settings saved successfully")
         fetchSettings()
@@ -143,14 +201,11 @@ export function CmsPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">Content Management</h2>
-          <p className="text-sm text-gray-500">Manage banners and site settings</p>
-        </div>
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900">Content Management</h2>
+        <p className="text-sm text-gray-500">Manage banners and site settings</p>
       </div>
 
-      {/* Tab Switcher */}
       <div className="flex gap-2">
         <Button
           variant={activeTab === "banners" ? "default" : "outline"}
@@ -161,6 +216,7 @@ export function CmsPage() {
           <ImageIcon className="size-4" />
           Banners
         </Button>
+
         <Button
           variant={activeTab === "settings" ? "default" : "outline"}
           size="sm"
@@ -175,51 +231,125 @@ export function CmsPage() {
       {activeTab === "banners" && (
         <>
           <div className="flex justify-end">
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Dialog
+              open={dialogOpen}
+              onOpenChange={(open) => {
+                setDialogOpen(open)
+                if (!open) resetForm()
+              }}
+            >
               <DialogTrigger asChild>
                 <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" size="sm">
                   <Plus className="size-4" />
                   Add Banner
                 </Button>
               </DialogTrigger>
+
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Add New Banner</DialogTitle>
                 </DialogHeader>
+
                 <div className="grid gap-4 py-4">
                   <div className="space-y-2">
                     <Label>Title *</Label>
-                    <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Banner title" />
+                    <Input
+                      value={form.title}
+                      onChange={(e) => setForm({ ...form, title: e.target.value })}
+                      placeholder="Annamacharya University"
+                    />
                   </div>
+
                   <div className="space-y-2">
                     <Label>Subtitle</Label>
-                    <Input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} placeholder="Banner subtitle" />
+                    <Input
+                      value={form.subtitle}
+                      onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+                      placeholder="College Department Management System"
+                    />
                   </div>
+
                   <div className="space-y-2">
-                    <Label>Image URL *</Label>
-                    <Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://example.com/image.jpg" />
+                    <Label>Banner Image *</Label>
+                    <Input type="file" accept="image/*" onChange={uploadImage} />
+
+                    {uploading && (
+                      <p className="text-sm text-gray-500">Uploading image...</p>
+                    )}
+
+                    {form.imageUrl && (
+                      <div className="mt-3 overflow-hidden rounded-lg border">
+                        <img
+                          src={form.imageUrl}
+                          alt="Banner preview"
+                          className="h-36 w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    {form.imageUrl && (
+                      <p className="text-xs text-gray-400">
+                        Saved URL: {form.imageUrl}
+                      </p>
+                    )}
                   </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Order</Label>
-                      <Input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: parseInt(e.target.value) || 0 })} />
+                      <Input
+                        type="number"
+                        value={form.order}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            order: parseInt(e.target.value) || 0,
+                          })
+                        }
+                      />
                     </div>
+
                     <div className="space-y-2">
                       <Label>Active</Label>
                       <div className="flex items-center h-9">
                         <Badge
-                          className={`cursor-pointer ${form.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-50 text-gray-500"}`}
+                          className={`cursor-pointer ${
+                            form.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-gray-50 text-gray-500"
+                          }`}
                           variant="outline"
-                          onClick={() => setForm({ ...form, isActive: !form.isActive })}
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              isActive: !form.isActive,
+                            })
+                          }
                         >
                           {form.isActive ? "Active" : "Inactive"}
                         </Badge>
                       </div>
                     </div>
                   </div>
+
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                    <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleBannerSubmit}>Create Banner</Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setDialogOpen(false)
+                        resetForm()
+                      }}
+                    >
+                      Cancel
+                    </Button>
+
+                    <Button
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={handleBannerSubmit}
+                      disabled={uploading}
+                    >
+                      Create Banner
+                    </Button>
                   </div>
                 </div>
               </DialogContent>
@@ -242,29 +372,60 @@ export function CmsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {banners.map((banner) => (
-                <Card key={banner.id} className={`border-0 shadow-sm overflow-hidden ${!banner.isActive ? "opacity-60" : ""}`}>
+                <Card
+                  key={banner.id}
+                  className={`border-0 shadow-sm overflow-hidden ${
+                    !banner.isActive ? "opacity-60" : ""
+                  }`}
+                >
                   <div className="h-32 bg-gray-100 relative">
                     {banner.imageUrl ? (
-                      <img src={banner.imageUrl} alt={banner.title} className="w-full h-full object-cover" />
+                      <img
+                        src={banner.imageUrl}
+                        alt={banner.title}
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       <div className="flex items-center justify-center h-full">
                         <ImageIcon className="size-8 text-gray-300" />
                       </div>
                     )}
                   </div>
+
                   <CardContent className="p-4">
                     <h3 className="font-medium text-gray-900">{banner.title}</h3>
+
                     {banner.subtitle && (
-                      <p className="text-sm text-gray-500 mt-0.5">{banner.subtitle}</p>
+                      <p className="text-sm text-gray-500 mt-0.5">
+                        {banner.subtitle}
+                      </p>
                     )}
+
                     <div className="flex items-center justify-between mt-3">
                       <div className="flex items-center gap-2">
-                        <Badge className={`text-xs cursor-pointer ${banner.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-50 text-gray-500"}`} variant="outline" onClick={() => toggleBanner(banner)}>
+                        <Badge
+                          className={`text-xs cursor-pointer ${
+                            banner.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-gray-50 text-gray-500"
+                          }`}
+                          variant="outline"
+                          onClick={() => toggleBanner(banner)}
+                        >
                           {banner.isActive ? "Active" : "Inactive"}
                         </Badge>
-                        <span className="text-xs text-gray-400">Order: {banner.order}</span>
+
+                        <span className="text-xs text-gray-400">
+                          Order: {banner.order}
+                        </span>
                       </div>
-                      <Button variant="ghost" size="icon" className="size-7 text-red-500 hover:text-red-700" onClick={() => handleDeleteBanner(banner.id)}>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 text-red-500 hover:text-red-700"
+                        onClick={() => handleDeleteBanner(banner.id)}
+                      >
                         <Trash2 className="size-3.5" />
                       </Button>
                     </div>
@@ -295,21 +456,32 @@ export function CmsPage() {
                 </CardTitle>
                 <CardDescription>Configure your site settings</CardDescription>
               </CardHeader>
+
               <CardContent className="space-y-4">
                 {Object.entries(settingsForm).map(([key, value]) => (
                   <div key={key} className="grid grid-cols-3 gap-4 items-center">
                     <Label className="text-sm text-gray-600 capitalize col-span-1">
                       {key.replace(/_/g, " ").replace(/([A-Z])/g, " $1")}
                     </Label>
+
                     <Input
                       value={value}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, [key]: e.target.value })}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          [key]: e.target.value,
+                        })
+                      }
                       className="col-span-2"
                     />
                   </div>
                 ))}
+
                 <div className="flex justify-end pt-2">
-                  <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSettingsSave}>
+                  <Button
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={handleSettingsSave}
+                  >
                     <Save className="size-4" />
                     Save Settings
                   </Button>

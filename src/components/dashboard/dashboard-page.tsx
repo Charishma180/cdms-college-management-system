@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Users,
   Building2,
-  UserCog,
   TrendingUp,
   BookOpen,
 } from "lucide-react"
@@ -38,6 +37,11 @@ interface FacultyStats {
 interface StudentStats {
   student: any
   unreadNotifications: number
+  attendance?: {
+    percentage: number
+    present: number
+    absent: number
+  }
 }
 
 export function DashboardPage() {
@@ -59,30 +63,19 @@ export function DashboardPage() {
           else if (role === "faculty") setFacultyStats(data)
           else setStudentStats(data)
         }
-      } catch {
-        // Ignore
       } finally {
         setLoading(false)
       }
     }
+
     fetchStats()
   }, [role])
 
-  if (loading) {
-    return <DashboardSkeleton />
-  }
+  if (loading) return <DashboardSkeleton />
 
-  if (role === "admin" && adminStats) {
-    return <AdminDashboard stats={adminStats} />
-  }
-
-  if (role === "faculty" && facultyStats) {
-    return <FacultyDashboard stats={facultyStats} />
-  }
-
-  if (role === "student" && studentStats) {
-    return <StudentDashboard stats={studentStats} />
-  }
+  if (role === "admin" && adminStats) return <AdminDashboard stats={adminStats} />
+  if (role === "faculty" && facultyStats) return <FacultyDashboard stats={facultyStats} />
+  if (role === "student" && studentStats) return <StudentDashboard stats={studentStats} />
 
   return (
     <div className="p-6">
@@ -114,32 +107,22 @@ function AdminDashboard({ stats }: { stats: AdminStats }) {
       description: `${stats.totalPrograms} programs`,
       color: "cyan",
     },
-    {
-      title: "Total Users",
-      value: stats.totalUsers,
-      icon: <UserCog className="size-5" />,
-      description: "System accounts",
-      color: "amber",
-    },
   ]
 
-  const colorMap: Record<string, { bg: string; text: string; iconBg: string }> = {
-    emerald: { bg: "bg-emerald-50", text: "text-emerald-700", iconBg: "bg-emerald-100" },
-    teal: { bg: "bg-teal-50", text: "text-teal-700", iconBg: "bg-teal-100" },
-    cyan: { bg: "bg-cyan-50", text: "text-cyan-700", iconBg: "bg-cyan-100" },
-    amber: { bg: "bg-amber-50", text: "text-amber-700", iconBg: "bg-amber-100" },
+  const colorMap: Record<string, { text: string; iconBg: string }> = {
+    emerald: { text: "text-emerald-700", iconBg: "bg-emerald-100" },
+    teal: { text: "text-teal-700", iconBg: "bg-teal-100" },
+    cyan: { text: "text-cyan-700", iconBg: "bg-cyan-100" },
   }
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      {/* Welcome */}
       <div>
         <h2 className="text-xl font-semibold text-gray-900">Welcome back, Administrator</h2>
         <p className="text-sm text-gray-500 mt-1">Here&apos;s an overview of your institution.</p>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {statCards.map((card) => {
           const colors = colorMap[card.color]
           return (
@@ -161,7 +144,6 @@ function AdminDashboard({ stats }: { stats: AdminStats }) {
         })}
       </div>
 
-      {/* Department Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
@@ -222,7 +204,6 @@ function AdminDashboard({ stats }: { stats: AdminStats }) {
         </Card>
       </div>
 
-      {/* Recent Students */}
       {stats.recentStudents && stats.recentStudents.length > 0 && (
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
@@ -262,48 +243,31 @@ function FacultyDashboard({ stats }: { stats: FacultyStats }) {
   return (
     <div className="p-4 md:p-6 space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900">Welcome back, {faculty?.user?.name || "Faculty"}</h2>
+        <h2 className="text-xl font-semibold text-gray-900">
+          Welcome back, {faculty?.user?.name || "Faculty"}
+        </h2>
         <p className="text-sm text-gray-500 mt-1">Department overview and quick access.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Department Students</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{stats.departmentStudents}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-emerald-100">
-                <GraduationCap className="size-5 text-emerald-600" />
-              </div>
-            </div>
+            <p className="text-sm text-gray-500">Department Students</p>
+            <p className="text-3xl font-bold text-gray-900 mt-1">{stats.departmentStudents}</p>
           </CardContent>
         </Card>
+
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Department Faculty</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{stats.departmentFaculty}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-teal-100">
-                <Users className="size-5 text-teal-600" />
-              </div>
-            </div>
+            <p className="text-sm text-gray-500">Department Faculty</p>
+            <p className="text-3xl font-bold text-gray-900 mt-1">{stats.departmentFaculty}</p>
           </CardContent>
         </Card>
+
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Unread Notifications</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{stats.unreadNotifications}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-cyan-100">
-                <Building2 className="size-5 text-cyan-600" />
-              </div>
-            </div>
+            <p className="text-sm text-gray-500">Unread Notifications</p>
+            <p className="text-3xl font-bold text-gray-900 mt-1">{stats.unreadNotifications}</p>
           </CardContent>
         </Card>
       </div>
@@ -329,15 +293,20 @@ function FacultyDashboard({ stats }: { stats: FacultyStats }) {
 
 function StudentDashboard({ stats }: { stats: StudentStats }) {
   const student = stats.student
+  const attendancePercentage = stats.attendance?.percentage ?? 0
+  const present = stats.attendance?.present ?? 0
+  const absent = stats.attendance?.absent ?? 0
 
   return (
     <div className="p-4 md:p-6 space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900">Welcome back, {student?.user?.name || "Student"}</h2>
+        <h2 className="text-xl font-semibold text-gray-900">
+          Welcome back, {student?.user?.name || "Student"}
+        </h2>
         <p className="text-sm text-gray-500 mt-1">Your academic overview at a glance.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
@@ -351,6 +320,34 @@ function StudentDashboard({ stats }: { stats: StudentStats }) {
             </div>
           </CardContent>
         </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div className="w-full pr-4">
+                <p className="text-sm text-gray-500">Attendance</p>
+                <p className="text-3xl font-bold text-emerald-600 mt-1">{attendancePercentage}%</p>
+
+                <div className="mt-3 h-2 w-full rounded-full bg-gray-100">
+                  <div
+                    className="h-2 rounded-full bg-emerald-500"
+                    style={{ width: `${attendancePercentage}%` }}
+                  />
+                </div>
+
+                <div className="mt-3 flex gap-4 text-xs">
+                  <span className="font-medium text-emerald-600">P: {present}</span>
+                  <span className="font-medium text-red-600">A: {absent}</span>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-emerald-100">
+                <TrendingUp className="size-5 text-emerald-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
@@ -401,20 +398,6 @@ function DashboardSkeleton() {
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-8 w-16" />
               <Skeleton className="h-3 w-32" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {[...Array(2)].map((_, i) => (
-          <Card key={i} className="border-0 shadow-sm">
-            <CardHeader className="pb-2">
-              <Skeleton className="h-5 w-40" />
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {[...Array(4)].map((_, j) => (
-                <Skeleton key={j} className="h-6 w-full" />
-              ))}
             </CardContent>
           </Card>
         ))}

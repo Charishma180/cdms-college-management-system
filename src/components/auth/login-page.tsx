@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { GraduationCap, Loader2, AlertCircle } from "lucide-react"
+import { ArrowLeft, GraduationCap, Loader2, AlertCircle } from "lucide-react"
 
-export default function LoginPage() {
+type LoginPageProps = {
+  onBack?: () => void
+}
+
+export default function LoginPage({ onBack }: LoginPageProps) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -39,6 +43,18 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 p-4">
       <div className="w-full max-w-md">
+        {onBack && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            className="mb-5 text-gray-600 hover:text-gray-900"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Home
+          </Button>
+        )}
+
         {/* Logo and Branding */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600 shadow-lg mb-4">
