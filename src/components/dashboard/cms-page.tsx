@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,24 +15,16 @@ import {
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
-import {
-  Plus,
-  Trash2,
-  Settings,
-  ImageIcon,
-  Save,
-  Upload,
-} from "lucide-react"
+import { Plus, Trash2, Settings, ImageIcon, Save } from "lucide-react"
 
 export function CmsPage() {
   const [banners, setBanners] = useState<any[]>([])
-  const [settings, setSettings] = useState<Record<string, string>>({})
+  const [settingsForm, setSettingsForm] = useState<Record<string, string>>({})
   const [loadingBanners, setLoadingBanners] = useState(true)
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [activeTab, setActiveTab] = useState<"banners" | "settings">("banners")
-  const [uploading, setUploading] = useState(false)
-
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
   const [form, setForm] = useState({
     title: "",
@@ -42,16 +34,11 @@ export function CmsPage() {
     order: 0,
   })
 
-  const [settingsForm, setSettingsForm] = useState<Record<string, string>>({})
-
   const fetchBanners = useCallback(async () => {
     setLoadingBanners(true)
     try {
-      const res = await fetch("/api/cms/banners")
-      if (res.ok) {
-        const data = await res.json()
-        setBanners(data)
-      }
+      const res = await fetch("/api/cms/banners", { cache: "no-store" })
+      if (res.ok) setBanners(await res.json())
     } finally {
       setLoadingBanners(false)
     }
@@ -60,12 +47,8 @@ export function CmsPage() {
   const fetchSettings = useCallback(async () => {
     setLoadingSettings(true)
     try {
-      const res = await fetch("/api/cms/settings")
-      if (res.ok) {
-        const data = await res.json()
-        setSettings(data)
-        setSettingsForm(data)
-      }
+      const res = await fetch("/api/cms/settings", { cache: "no-store" })
+      if (res.ok) setSettingsForm(await res.json())
     } finally {
       setLoadingSettings(false)
     }
@@ -92,13 +75,13 @@ export function CmsPage() {
 
     setUploading(true)
 
-    const formData = new FormData()
-    formData.append("file", file)
-
     try {
+      const uploadForm = new FormData()
+      uploadForm.append("file", file)
+
       const res = await fetch("/api/upload", {
         method: "POST",
-        body: formData,
+        body: uploadForm,
       })
 
       const data = await res.json()
@@ -147,7 +130,7 @@ export function CmsPage() {
   }
 
   const handleDeleteBanner = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this banner?")) return
+    if (!confirm("Delete this banner?")) return
 
     try {
       const res = await fetch(`/api/cms/banners/${id}`, {
@@ -168,9 +151,7 @@ export function CmsPage() {
       const res = await fetch(`/api/cms/banners/${banner.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isActive: !banner.isActive,
-        }),
+        body: JSON.stringify({ isActive: !banner.isActive }),
       })
 
       if (res.ok) {
@@ -288,9 +269,7 @@ export function CmsPage() {
                     )}
 
                     {form.imageUrl && (
-                      <p className="text-xs text-gray-400">
-                        Saved URL: {form.imageUrl}
-                      </p>
+                      <p className="text-xs text-gray-400">Saved URL: {form.imageUrl}</p>
                     )}
                   </div>
 
@@ -301,10 +280,7 @@ export function CmsPage() {
                         type="number"
                         value={form.order}
                         onChange={(e) =>
-                          setForm({
-                            ...form,
-                            order: parseInt(e.target.value) || 0,
-                          })
+                          setForm({ ...form, order: parseInt(e.target.value) || 0 })
                         }
                       />
                     </div>
@@ -319,12 +295,7 @@ export function CmsPage() {
                               : "bg-gray-50 text-gray-500"
                           }`}
                           variant="outline"
-                          onClick={() =>
-                            setForm({
-                              ...form,
-                              isActive: !form.isActive,
-                            })
-                          }
+                          onClick={() => setForm({ ...form, isActive: !form.isActive })}
                         >
                           {form.isActive ? "Active" : "Inactive"}
                         </Badge>
@@ -358,7 +329,7 @@ export function CmsPage() {
 
           {loadingBanners ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[...Array(3)].map((_, i) => (
+              {[...Array(4)].map((_, i) => (
                 <Skeleton key={i} className="h-48 w-full rounded-xl" />
               ))}
             </div>
@@ -378,7 +349,7 @@ export function CmsPage() {
                     !banner.isActive ? "opacity-60" : ""
                   }`}
                 >
-                  <div className="h-32 bg-gray-100 relative">
+                  <div className="h-32 bg-gray-100">
                     {banner.imageUrl ? (
                       <img
                         src={banner.imageUrl}
@@ -396,9 +367,7 @@ export function CmsPage() {
                     <h3 className="font-medium text-gray-900">{banner.title}</h3>
 
                     {banner.subtitle && (
-                      <p className="text-sm text-gray-500 mt-0.5">
-                        {banner.subtitle}
-                      </p>
+                      <p className="text-sm text-gray-500 mt-0.5">{banner.subtitle}</p>
                     )}
 
                     <div className="flex items-center justify-between mt-3">

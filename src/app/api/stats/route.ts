@@ -101,53 +101,47 @@ export async function GET() {
     })
   }
 
+  // Student
   const student = await db.student.findUnique({
     where: { userId },
     include: {
       department: true,
       program: true,
       documents: true,
+      attendance: true,
     },
   })
+
+  const presentDays =
+    student?.attendance?.filter(
+      (a: any) => a.status?.toLowerCase() === "present"
+    ).length || 0
+
+  const absentDays =
+    student?.attendance?.filter(
+      (a: any) => a.status?.toLowerCase() === "absent"
+    ).length || 0
+
+  const totalClasses = presentDays + absentDays
+
+  const attendancePercentage =
+    totalClasses > 0 ? Math.round((presentDays / totalClasses) * 100) : 0
 
   const unreadNotifications = await db.notificationRecipient.count({
     where: { userId, isRead: false },
   })
 
-  let attendance = {
-    percentage: 0,
-    present: 0,
-    absent: 0,
-  }
-
-  if (student) {
-    const attendanceRecords = await db.attendance.findMany({
-      where: {
-        studentId: student.id,
-      },
-    })
-
-    const present = attendanceRecords.filter(
-      (record) => record.status.toLowerCase() === "present"
-    ).length
-
-    const absent = attendanceRecords.filter(
-      (record) => record.status.toLowerCase() === "absent"
-    ).length
-
-    const total = attendanceRecords.length
-
-    attendance = {
-      present,
-      absent,
-      percentage: total > 0 ? Math.round((present / total) * 100) : 0,
-    }
-  }
-
   return NextResponse.json({
-    student,
+    student: student
+      ? {
+          ...student,
+          presentDays,
+          absentDays,
+          totalClasses,
+          attendancePercentage,
+        }
+      : null,
     unreadNotifications,
-    attendance,
   })
 }
 

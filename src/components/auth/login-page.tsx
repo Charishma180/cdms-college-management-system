@@ -55,18 +55,18 @@ export default function LoginPage({ onBack }: LoginPageProps) {
           </Button>
         )}
 
-        {/* Logo and Branding */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600 shadow-lg mb-4">
             <GraduationCap className="w-9 h-9 text-white" />
           </div>
+
           <h1 className="text-2xl font-bold text-gray-900">CDMS</h1>
+
           <p className="text-sm text-gray-500 mt-1">
             College Department Management System
           </p>
         </div>
 
-        {/* Login Card */}
         <Card className="shadow-xl border-0 bg-white/80 backdrop-blur-sm">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl">Welcome Back</CardTitle>
@@ -74,6 +74,7 @@ export default function LoginPage({ onBack }: LoginPageProps) {
               Sign in to access your dashboard
             </CardDescription>
           </CardHeader>
+
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
@@ -126,23 +127,6 @@ export default function LoginPage({ onBack }: LoginPageProps) {
                 )}
               </Button>
             </form>
-
-            <div className="mt-6 pt-4 border-t border-gray-100">
-              <p className="text-xs text-center text-gray-400">
-                Demo Credentials:
-              </p>
-              <div className="mt-2 space-y-1">
-                <p className="text-xs text-center text-gray-400">
-                  Admin: <span className="font-mono text-gray-500">Admin / Admin123</span>
-                </p>
-                <p className="text-xs text-center text-gray-400">
-                  Faculty: <span className="font-mono text-gray-500">dr.smith / Faculty123</span>
-                </p>
-                <p className="text-xs text-center text-gray-400">
-                  Student: <span className="font-mono text-gray-500">john.doe / Student123</span>
-                </p>
-              </div>
-            </div>
           </CardContent>
         </Card>
 
